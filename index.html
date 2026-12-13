@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Tiến Lên Miền Nam 13 Lá — Đấu Đôi Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=13" />
+  <!-- PeerJS for zero-server WebRTC P2P multiplayer (works on GitHub Pages) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <!-- LOBBY SCREEN -->
+  <div id="lobby-screen" class="screen active">
+    <div class="lobby-card">
+      <div class="brand">
+        <div class="brand-suits">♠ ♥ ♣ ♦</div>
+        <h1>Tiến Lên Miền Nam</h1>
+        <p class="subtitle">13 Lá • Đấu Đôi Online Trực Tiếp</p>
+      </div>
+
+      <div class="input-group">
+        <label for="player-name">Tên hiển thị của bạn</label>
+        <input id="player-name" type="text" maxlength="18" placeholder="Ví dụ: Nam, Huy, Tú..." autocomplete="off" />
+      </div>
+
+      <div id="join-only-notice" class="join-notice hidden">
+        Bạn được mời vào phòng <strong id="invite-room-label">------</strong>
+      </div>
+
+      <div class="lobby-actions">
+        <button id="btn-create-room" class="btn btn-gold btn-lg">
+          <span>✦</span> Tạo Phòng Mới
+        </button>
+
+        <div class="divider"><span>hoặc vào phòng bằng mã</span></div>
+
+        <div class="join-row">
+          <input id="room-code-input" type="text" maxlength="8" placeholder="Nhập mã phòng (VD: A7K9P2)" autocomplete="off" />
+          <button id="btn-join-room" class="btn btn-emerald">Vào Bàn</button>
+        </div>
+
+        <button id="btn-play-bot" class="btn btn-ghost">
+          Chơi Thử Với Máy (Bot)
+        </button>
+      </div>
+
+      <div id="lobby-status" class="lobby-status hidden"></div>
+
+      <div class="lobby-footer">
+        <button id="btn-open-rules" class="link-btn">Luật chơi Tiến Lên Miền Nam</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WAITING ROOM OVERLAY (HOST WAITING FOR GUEST) -->
+  <div id="waiting-modal" class="modal hidden">
+    <div class="modal-box">
+      <h2>Phòng Đã Sẵn Sàng!</h2>
+      <p class="modal-desc">Gửi mã phòng hoặc link mời cho đối thủ để bắt đầu ván bài 13 lá.</p>
+
+      <div class="room-code-box">
+        <span id="display-room-code">------</span>
+        <button id="btn-copy-code" class="btn btn-sm btn-ghost">Copy mã</button>
+      </div>
+
+      <button id="btn-copy-link" class="btn btn-gold btn-full">
+        🔗 Copy Link Mời Nhanh
+      </button>
+
+      <div class="waiting-spinner">
+        <span class="dot-pulse"></span> Đang chờ đối thủ vào bàn...
+      </div>
+
+      <button id="btn-cancel-room" class="btn btn-ghost btn-sm">Hủy phòng</button>
+    </div>
+  </div>
+
+  <!-- GAME TABLE SCREEN -->
+  <div id="game-screen" class="screen">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="top-left">
+        <span class="table-badge">TLMN 13 LÁ</span>
+        <span id="round-label" class="round-label">Ván 1</span>
+      </div>
+
+      <div class="scoreboard">
+        <div class="score-pill">
+          <span id="score-my-name">Bạn</span>
+          <strong id="score-my-val">0</strong>
+        </div>
+        <span class="score-vs">–</span>
+        <div class="score-pill">
+          <strong id="score-opp-val">0</strong>
+          <span id="score-opp-name">Đối thủ</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <!-- Discreet Host-Only Peek Toggle (completely hidden for Guest) -->
+        <button id="btn-peek" class="icon-btn peek-btn hidden" title="Soi / Ẩn bài đối thủ (Phím V)">
+          👁
+        </button>
+        <button id="btn-rotate" class="icon-btn rotate-btn" title="Xoay ngang / Toàn màn hình (Điện thoại)">↻</button>
+        <button id="btn-sound" class="icon-btn" title="Bật / Tắt âm thanh">🔊</button>
+        <button id="btn-rules-ingame" class="icon-btn" title="Luật chơi">?</button>
+        <button id="btn-leave" class="icon-btn danger" title="Rời bàn">✕</button>
+      </div>
+    </header>
+
+    <!-- Felt Table Area -->
+    <main class="table-felt">
+      <!-- Opponent Zone -->
+      <section class="opponent-zone">
+        <div id="opp-info" class="player-pill">
+          <div class="avatar" id="opp-avatar">Đ</div>
+          <div class="player-meta">
+            <div class="player-name-row">
+              <span id="opp-name-text">Đối thủ</span>
+              <span id="opp-turn-tag" class="turn-tag hidden">Đang đi...</span>
+            </div>
+            <div class="card-count-text">Còn <strong id="opp-card-count">13</strong> lá</div>
+          </div>
+        </div>
+
+        <div id="opp-hand" class="opp-hand"></div>
+      </section>
+
+      <!-- Center Table Zone -->
+      <section class="center-zone">
+        <div id="chop-banner" class="chop-banner hidden">CHẶT HEO!</div>
+        <div id="table-cards" class="table-cards">
+          <div class="table-placeholder">Bàn trống — Đi bài tự do</div>
+        </div>
+        <div id="action-log" class="action-log">Đang chia bài...</div>
+      </section>
+
+      <!-- My Zone -->
+      <section class="my-zone">
+        <div class="my-status-row">
+          <div id="my-info" class="player-pill">
+            <div class="avatar me" id="my-avatar">B</div>
+            <div class="player-meta">
+              <div class="player-name-row">
+                <span id="my-name-text">Bạn</span>
+                <span id="my-turn-tag" class="turn-tag my-turn hidden">Lượt của bạn!</span>
+              </div>
+              <div class="card-count-text">Còn <strong id="my-card-count">13</strong> lá</div>
+            </div>
+          </div>
+
+          <div id="combo-preview" class="combo-preview hidden"></div>
+        </div>
+
+        <div class="controls-bar">
+          <div class="controls-mid">
+            <button id="btn-sort" class="btn btn-ghost btn-sort" title="Đổi kiểu xếp bài (Phím S)">⇅ Xếp: Ưu tiên</button>
+            <button id="btn-hint" class="btn btn-hint" title="Tự chọn bộ bài đánh lượt này (Phím G)" disabled>💡 Gợi ý</button>
+            <button id="btn-clear" class="btn btn-ghost" disabled>Bỏ chọn</button>
+          </div>
+
+          <button id="btn-action" class="btn btn-gold btn-action" disabled>Chờ đối thủ...</button>
+        </div>
+
+        <div id="my-hand" class="my-hand"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ROUND OVER MODAL -->
+  <div id="round-modal" class="modal hidden">
+    <div class="modal-box round-box">
+      <div id="round-trophy" class="trophy">🏆</div>
+      <h2 id="round-title">Bạn Đã Thắng!</h2>
+      <p id="round-reason" class="modal-desc"></p>
+      <div id="round-penalty" class="penalty-badge hidden"></div>
+      <button id="btn-next-round" class="btn btn-gold btn-lg btn-full">Chia Ván Mới</button>
+    </div>
+  </div>
+
+  <!-- RULES MODAL -->
+  <div id="rules-modal" class="modal hidden">
+    <div class="modal-box rules-box">
+      <h2>Luật Tiến Lên Miền Nam (13 Lá)</h2>
+      <ul class="rules-list">
+        <li><strong>Thứ tự lá:</strong> 3 &lt; 4 &lt; 5 &lt; 6 &lt; 7 &lt; 8 &lt; 9 &lt; 10 &lt; J &lt; Q &lt; K &lt; A &lt; <strong>2 (Heo)</strong>.</li>
+        <li><strong>Thứ tự chất:</strong> ♠ Bích &lt; ♣ Chuồn &lt; ♦ Rô &lt; ♥ Cơ.</li>
+        <li><strong>Bộ hợp lệ:</strong> Rác (1 lá), Đôi (2 lá), Sám cô (3 lá), Sảnh (từ 3 lá liên tiếp, không chứa 2), Đôi thông (từ 3 đôi liên tiếp, không chứa 2), Tứ quý (4 lá cùng số).</li>
+        <li><strong>Chặt Heo / Chặt Hàng:</strong>
+          <ul>
+            <li><strong>3 đôi thông</strong> chặt được 1 Heo hoặc 3 đôi thông nhỏ hơn.</li>
+            <li><strong>Tứ quý</strong> chặt được 1 Heo, Đôi Heo, 3 đôi thông, hoặc Tứ quý nhỏ hơn.</li>
+            <li><strong>4 đôi thông</strong> chặt được 1 Heo, Đôi Heo, 3 đôi thông, Tứ quý, hoặc 4 đôi thông nhỏ hơn.</li>
+          </ul>
+        </li>
+        <li><strong>Tới trắng:</strong> Sảnh rồng (3–A), 6 đôi, hoặc Tứ quý Heo thắng ngay khi chia bài.</li>
+        <li><strong>Bỏ lượt:</strong> Khi 1 người bỏ lượt, bàn được xóa và người còn lại đi vòng mới tự do.</li>
+      </ul>
+      <button id="btn-close-rules" class="btn btn-emerald btn-full">Đã hiểu</button>
+    </div>
+  </div>
+
+  <!-- LOCAL NETWORK IP BADGE (SMALL CORNER INDICATOR) -->
+  <div id="my-ip-badge" class="ip-corner-badge hidden">IP: ...</div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="app.js?v=14"></script>
+</body>
+</html>

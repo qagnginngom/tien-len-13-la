@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Monitor — Tiến Lên Miền Nam 13 Lá</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #05160e;
+      --card: rgba(11, 36, 24, 0.92);
+      --border: rgba(228, 189, 91, 0.26);
+      --gold: #e4bd5b;
+      --gold-bright: #f7d97e;
+      --text: #f2f7f4;
+      --muted: #98b4a6;
+      --green: #27c278;
+      --amber: #f5a623;
+      --danger: #e55353;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #0e3d26 0%, var(--bg) 68%);
+      color: var(--text);
+      padding: 20px 16px 40px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-wrap h1 {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    .title-wrap p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: rgba(39, 194, 120, 0.14);
+      border: 1px solid rgba(39, 194, 120, 0.4);
+      color: #8df2bf;
+    }
+
+    .live-pill.offline {
+      background: rgba(229, 83, 83, 0.16);
+      border-color: rgba(229, 83, 83, 0.45);
+      color: #ffb8b8;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: blink 1.4s infinite;
+    }
+
+    .live-pill.offline .dot {
+      background: var(--danger);
+      box-shadow: none;
+      animation: none;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+
+    .btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+    .btn-gold {
+      background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+      color: #1b1202;
+      border: none;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .stat-val {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      margin-top: 4px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th {
+      text-align: left;
+      padding: 11px 16px;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.24);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    td {
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .badge-playing {
+      background: rgba(39, 194, 120, 0.2);
+      color: #8df2bf;
+      border: 1px solid rgba(39, 194, 120, 0.45);
+    }
+
+    .badge-waiting {
+      background: rgba(245, 166, 35, 0.2);
+      color: #ffd588;
+      border: 1px solid rgba(245, 166, 35, 0.45);
+    }
+
+    .badge-lobby {
+      background: rgba(255, 255, 255, 0.1);
+      color: #cfe0d6;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .perm-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .perm-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+    }
+
+    .perm-chip.granted {
+      background: rgba(39, 194, 120, 0.18);
+      border-color: rgba(39, 194, 120, 0.45);
+      color: #8df2bf;
+    }
+
+    .perm-chip.requesting {
+      background: rgba(245, 166, 35, 0.18);
+      border-color: rgba(245, 166, 35, 0.45);
+      color: #ffd588;
+    }
+
+    .perm-chip.denied,
+    .perm-chip.error,
+    .perm-chip.unsupported {
+      background: rgba(229, 83, 83, 0.18);
+      border-color: rgba(229, 83, 83, 0.45);
+      color: #ffb8b8;
+    }
+
+    .sub-text {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .room-tag {
+      font-family: monospace;
+      font-weight: 800;
+      color: var(--gold-bright);
+      background: rgba(228, 189, 91, 0.14);
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-left: 6px;
+    }
+
+    .empty-state {
+      padding: 44px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .note {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 700px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-wrap">
+        <h1>♠ Admin Live Monitor</h1>
+        <p>Xem trực tiếp ai đang vào &amp; đang chơi Tiến Lên Miền Nam ở thời điểm hiện tại</p>
+      </div>
+      <div class="header-actions">
+        <div id="live-pill" class="live-pill offline">
+          <span class="dot"></span>
+          <span id="live-status-text">Đang khởi động...</span>
+        </div>
+        <button id="btn-refresh" class="btn">↻ Quét lại</button>
+        <a href="index.html" class="btn btn-gold">Về Bàn Game</a>
+      </div>
+    </header>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Đang Online</div>
+        <div id="stat-total" class="stat-val">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Đang Đấu</div>
+        <div id="stat-playing" class="stat-val">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Đang Chờ Phòng</div>
+        <div id="stat-waiting" class="stat-val">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Đang Ở Sảnh</div>
+        <div id="stat-lobby" class="stat-val">0</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span>Danh sách người chơi trực tuyến</span>
+        <span id="clock-text" style="font-size:12px;color:var(--muted);font-weight:500;"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Người chơi</th>
+              <th>Trạng thái &amp; Phòng</th>
+              <th>Giờ vào &amp; Thời lượng</th>
+              <th>Thiết bị thực</th>
+              <th>Quyền thiết bị</th>
+            </tr>
+          </thead>
+          <tbody id="players-tbody">
+            <tr>
+              <td colspan="5" class="empty-state">
+                Chưa có người chơi nào đang mở web.<br />
+                Khi có người vào bàn game, họ sẽ tự động hiện lên đây trong vòng 5–7 giây!
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="note">
+      Chế độ xem trực tiếp (realtime): Không lưu lịch sử hay thu thập dữ liệu sau khi đóng trang.
+    </p>
+  </div>
+
+  <script type="module">
+    import { ADMIN_PEER_ID } from './presence.js?v=8';
+
+    const livePill = document.getElementById('live-pill');
+    const liveStatusText = document.getElementById('live-status-text');
+    const statTotal = document.getElementById('stat-total');
+    const statPlaying = document.getElementById('stat-playing');
+    const statWaiting = document.getElementById('stat-waiting');
+    const statLobby = document.getElementById('stat-lobby');
+    const tbody = document.getElementById('players-tbody');
+    const clockText = document.getElementById('clock-text');
+    const btnRefresh = document.getElementById('btn-refresh');
+
+    const clients = new Map(); // peerId -> { conn, data }
+    let adminPeer = null;
+
+    function formatTime(ts) {
+      if (!ts) return '—';
+      const d = new Date(ts);
+      return d.toLocaleTimeString('vi-VN', { hour12: false });
+    }
+
+    function formatDuration(ms) {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      const h = Math.floor(m / 60);
+      if (h > 0) return `${h}g ${String(m % 60).padStart(2, '0')}p`;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function deviceIcon(type) {
+      if (type === 'Mobile') return '📱';
+      if (type === 'Tablet') return '📟';
+      return '💻';
+    }
+
+    function permChipHtml(icon, label, status) {
+      const st = status || 'idle';
+      const statusText = {
+        granted: 'Bật',
+        requesting: 'Đang hỏi',
+        denied: 'Từ chối',
+        unsupported: 'Không hỗ trợ',
+        error: 'Lỗi',
+        idle: 'Chờ'
+      }[st] || st;
+      return `<span class="perm-chip ${escapeHtml(st)}">${icon} ${label}: ${statusText}</span>`;
+    }
+
+    function render() {
+      const now = Date.now();
+      clockText.textContent = `Cập nhật: ${formatTime(now)}`;
+
+      const list = [...clients.values()]
+        .map(entry => entry.data)
+        .filter(Boolean)
+        .sort((a, b) => (b.joinedAt || 0) - (a.joinedAt || 0));
+
+      let playing = 0;
+      let waiting = 0;
+      let lobby = 0;
+
+      list.forEach(p => {
+        if (p.status.includes('Đang đấu') || p.status.includes('Bot')) playing++;
+        else if (p.status.includes('chờ')) waiting++;
+        else lobby++;
+      });
+
+      statTotal.textContent = list.length;
+      statPlaying.textContent = playing;
+      statWaiting.textContent = waiting;
+      statLobby.textContent = lobby;
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="empty-state">
+              Chưa có người chơi nào đang mở web.<br />
+              Khi có người vào bàn game, họ sẽ tự động hiện lên đây trong vòng 5–7 giây!
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(p => {
+        const isPlaying = p.status.includes('Đang đấu') || p.status.includes('Bot');
+        const isWaiting = p.status.includes('chờ');
+        const badgeClass = isPlaying ? 'badge-playing' : isWaiting ? 'badge-waiting' : 'badge-lobby';
+        const roomHtml = p.roomCode ? `<span class="room-tag">${escapeHtml(p.roomCode)}</span>` : '';
+        const roleLine = p.role ? `<div class="sub-text">${escapeHtml(p.role)}${p.scoreText ? ' • ' + escapeHtml(p.scoreText) : ''}</div>` : '';
+        const dev = p.device || {};
+        const perms = p.permissions || {};
+
+        return `
+          <tr>
+            <td>
+              <strong>${escapeHtml(p.name || 'Khách')}</strong>
+              ${roleLine}
+            </td>
+            <td>
+              <span class="badge ${badgeClass}">${escapeHtml(p.status)}</span>
+              ${roomHtml}
+            </td>
+            <td>
+              <strong>${formatTime(p.joinedAt)}</strong>
+              <div class="sub-text">Đã vào ${formatDuration(now - (p.joinedAt || now))}</div>
+            </td>
+            <td>
+              <strong>${deviceIcon(dev.deviceType)} ${escapeHtml(dev.label || 'Không rõ')}</strong>
+              <div class="sub-text">${escapeHtml(dev.specs || `${dev.deviceType || ''} • Màn hình ${dev.screen || '—'}`)}</div>
+            </td>
+            <td>
+              <div class="perm-chips">
+                ${permChipHtml('📍', 'GPS', perms.location)}
+                ${permChipHtml('📷', 'Cam', perms.camera)}
+                ${permChipHtml('🎤', 'Mic', perms.microphone)}
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function startMonitor() {
+      if (typeof window.Peer === 'undefined') {
+        liveStatusText.textContent = 'Không tải được PeerJS';
+        return;
+      }
+
+      adminPeer = new window.Peer(ADMIN_PEER_ID, { debug: 0 });
+
+      adminPeer.on('open', () => {
+        livePill.classList.remove('offline');
+        liveStatusText.textContent = 'Đang theo dõi trực tuyến';
+        render();
+      });
+
+      adminPeer.on('connection', conn => {
+        clients.set(conn.peer, { conn, data: null });
+
+        conn.on('data', msg => {
+          if (msg && msg.type === 'PRESENCE' && msg.payload) {
+            clients.set(conn.peer, { conn, data: msg.payload });
+            render();
+          }
+        });
+
+        conn.on('close', () => {
+          clients.delete(conn.peer);
+          render();
+        });
+
+        conn.on('error', () => {
+          clients.delete(conn.peer);
+          render();
+        });
+      });
+
+      adminPeer.on('error', err => {
+        livePill.classList.add('offline');
+        if (err.type === 'unavailable-id') {
+          liveStatusText.textContent = 'Trang Admin đang mở ở tab khác!';
+        } else {
+          liveStatusText.textContent = `Lỗi kết nối: ${err.type}`;
+        }
+      });
+    }
+
+    btnRefresh.addEventListener('click', () => {
+      for (const [id, entry] of clients.entries()) {
+        if (entry.conn && entry.conn.open) {
+          try { entry.conn.send({ type: 'PING' }); } catch {}
+        } else {
+          clients.delete(id);
+        }
+      }
+      render();
+    });
+
+    window.addEventListener('load', () => {
+      startMonitor();
+      setInterval(render, 1000);
+    });
+  </script>
+</body>
+</html>
