@@ -41,6 +41,7 @@ const el = {
   scoreOppVal: document.getElementById('score-opp-val'),
 
   btnPeek: document.getElementById('btn-peek'),
+  btnOpenZoom: document.getElementById('btn-open-zoom'),
   btnRotate: document.getElementById('btn-rotate'),
   btnSound: document.getElementById('btn-sound'),
   btnLeave: document.getElementById('btn-leave'),
@@ -96,6 +97,8 @@ let prevTableKey = '';
 let prevPhase = '';
 let sortMode = 'turn'; // 'turn' (ưu tiên lượt này) | 'combo' (theo bộ) | 'asc' (3 -> 2)
 let hintIndex = 0;
+let activeRoomCode = '';
+let activeRoomRole = ''; // 'host' | 'guest' | ''
 
 const SORT_LABELS = {
   turn: '⇅ Xếp: Ưu tiên',
@@ -207,16 +210,29 @@ async function ensureLocalIpBadge() {
   myIpFetching = false;
 }
 
+function updateZoomButton() {
+  if (!el.btnOpenZoom) return;
+  const hasOnlineRoom = Boolean(activeRoomCode);
+  el.btnOpenZoom.classList.toggle('hidden', !hasOnlineRoom);
+  if (hasOnlineRoom) {
+    el.btnOpenZoom.title = `Mở phòng Video & GPS (Zoom) cho phòng ${activeRoomCode}`;
+  }
+}
+
 function switchToGame() {
   el.lobbyScreen.classList.remove('active');
   el.waitingModal.classList.add('hidden');
   el.gameScreen.classList.add('active');
   document.body.classList.add('in-game');
+  updateZoomButton();
   ensureLocalIpBadge();
 }
 
 function switchToLobby() {
   document.body.classList.remove('in-game');
+  activeRoomCode = '';
+  activeRoomRole = '';
+  updateZoomButton();
   if (session) {
     session.destroy();
     session = null;
@@ -244,6 +260,9 @@ function switchToLobby() {
 function createSessionCallbacks() {
   return {
     onRoomReady(roomCode) {
+      activeRoomCode = roomCode;
+      activeRoomRole = 'host';
+      updateZoomButton();
       el.displayRoomCode.textContent = roomCode;
       el.waitingModal.classList.remove('hidden');
       setLobbyStatus('');
@@ -290,6 +309,9 @@ el.btnJoinRoom.addEventListener('click', () => {
     return;
   }
   const name = getPlayerName('Người Chơi');
+  activeRoomCode = code;
+  activeRoomRole = 'guest';
+  updateZoomButton();
   setLobbyStatus(`Đang kết nối vào phòng ${code}...`);
   presence.update({ name, status: 'Đang vào phòng', roomCode: code, role: 'Khách' });
   session = new OnlineSession(createSessionCallbacks());
@@ -298,6 +320,9 @@ el.btnJoinRoom.addEventListener('click', () => {
 
 el.btnPlayBot.addEventListener('click', () => {
   const name = getPlayerName('Nhà Cái');
+  activeRoomCode = '';
+  activeRoomRole = '';
+  updateZoomButton();
   presence.update({ name, status: 'Đang đấu với Bot', roomCode: 'BOT', role: 'Chơi đơn' });
   session = new BotSession(name, createSessionCallbacks());
   session.start();
@@ -306,6 +331,18 @@ el.btnPlayBot.addEventListener('click', () => {
 el.btnCancelRoom.addEventListener('click', () => {
   switchToLobby();
 });
+
+if (el.btnOpenZoom) {
+  el.btnOpenZoom.addEventListener('click', () => {
+    if (!activeRoomCode) return;
+    const name = getPlayerName(activeRoomRole === 'host' ? 'Chủ Phòng' : 'Người Chơi');
+    const url = new URL('meet.html', window.location.href);
+    url.searchParams.set('room', activeRoomCode);
+    url.searchParams.set('name', name);
+    if (activeRoomRole) url.searchParams.set('role', activeRoomRole);
+    window.open(url.toString(), '_blank', 'noopener');
+  });
+}
 
 el.btnCopyCode.addEventListener('click', async () => {
   const code = el.displayRoomCode.textContent;

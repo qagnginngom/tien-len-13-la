@@ -1194,10 +1194,14 @@
       );
     });
 
+    let presetRoomFromUrl = '';
+
     el.btnCreate.addEventListener('click', () => {
       myName = el.displayName.value.trim() || 'Chủ phòng';
       localStorage.setItem('tlmn_meet_name', myName);
-      startHostRoom(randomRoomCode());
+      const typed = el.roomCodeInput.value.trim().toUpperCase();
+      const targetCode = presetRoomFromUrl || (typed.length >= 4 ? typed : randomRoomCode());
+      startHostRoom(targetCode);
     });
 
     el.btnJoin.addEventListener('click', () => {
@@ -1212,13 +1216,22 @@
     });
 
     window.addEventListener('load', () => {
-      const saved = localStorage.getItem('tlmn_meet_name') || localStorage.getItem('tlmn_player_name');
-      if (saved) el.displayName.value = saved;
-
       const params = new URLSearchParams(window.location.search);
+      const urlName = params.get('name');
+      const saved = urlName || localStorage.getItem('tlmn_meet_name') || localStorage.getItem('tlmn_player_name');
+      if (saved) el.displayName.value = saved.trim();
+
       const invite = params.get('room');
+      const role = (params.get('role') || '').toLowerCase();
       if (invite) {
-        el.roomCodeInput.value = invite.trim().toUpperCase();
+        const clean = invite.trim().toUpperCase();
+        presetRoomFromUrl = clean;
+        el.roomCodeInput.value = clean;
+        if (role === 'host') {
+          el.btnCreate.textContent = `✦ Tạo Phòng Zoom ${clean}`;
+        } else {
+          el.btnJoin.textContent = `Tham gia ${clean}`;
+        }
       }
 
       initLocalMedia();
