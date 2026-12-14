@@ -9,11 +9,11 @@ import {
   sortHandByCombos,
   sortHandForTurn,
   findPlayableCombos
-} from './engine.js';
-import { OnlineSession, BotSession } from './network.js';
-import { sound } from './sound.js';
-import { PresenceReporter } from './presence.js?v=8';
-import { initPermissionGate } from './permissions.js?v=12';
+} from './engine.js?v=15';
+import { OnlineSession, BotSession } from './network.js?v=15';
+import { sound } from './sound.js?v=15';
+import { PresenceReporter } from './presence.js?v=15';
+import { initPermissionGate } from './permissions.js?v=15';
 
 // DOM refs
 const el = {
