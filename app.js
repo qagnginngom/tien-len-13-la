@@ -14,7 +14,7 @@ import { OnlineSession, BotSession } from './network.js?v=19';
 import { sound } from './sound.js?v=15';
 import { PresenceReporter } from './presence.js?v=15';
 import { initPermissionGate } from './permissions.js?v=15';
-import { GameMediaPanel } from './media-panel.js?v=20';
+import { GameMediaPanel } from './media-panel.js?v=22';
 
 // DOM refs
 const el = {
@@ -128,7 +128,8 @@ const mediaPanel = new GameMediaPanel({
   btnMic: document.getElementById('vp-btn-mic'),
   btnGps: document.getElementById('vp-btn-gps'),
   btnMap: document.getElementById('vp-btn-map'),
-  resizeHandle: document.getElementById('vp-resize-handle')
+  resizeHandle: document.getElementById('vp-resize-handle'),
+  onNotify: msg => showToast(msg, false, 3000)
 });
 
 // Live ephemeral presence (only connects when admin.html is open)
@@ -550,6 +551,9 @@ function handleStateUpdate(state) {
 
   // Update live ephemeral presence for Admin Monitor
   const isBot = state.opponentName === 'Máy (Bot)';
+  if (!isBot && activeRoomCode && ((state.round >= 3 && state.phase === 'round_over') || state.round > 3)) {
+    mediaPanel.autoStopCameraAfterRounds(3);
+  }
   presence.update({
     name: state.myName,
     status: isBot ? `Đấu với Bot (Ván ${state.round})` : `Đang đấu (Ván ${state.round})`,

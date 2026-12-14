@@ -63,6 +63,7 @@ export class GameMediaPanel {
     this.camOn = false;
     this.micOn = false;
     this.gpsOn = false;
+    this.camAutoStopped = false;
     this.mapOpen = true;
     this.isExpanded = false;
     this.panelOpen = false;
@@ -72,6 +73,7 @@ export class GameMediaPanel {
     this.lastMapKey = '';
     this.dummyTrack = null;
     this.retryTimer = null;
+    this.camAutoStopped = false;
 
     this.bindUI();
     this.enableDragAndResize();
@@ -126,6 +128,7 @@ export class GameMediaPanel {
   async start(session) {
     this.stop();
     this.session = session;
+    this.camAutoStopped = false;
     this.oppMeta = { camOn: false, micOn: false, gpsOn: false, location: null };
     this.lastMapKey = '';
 
@@ -353,6 +356,31 @@ export class GameMediaPanel {
       gpsOn: this.gpsOn,
       location: this.gpsOn ? this.myLocation : null
     });
+  }
+
+  autoStopCameraAfterRounds(limit = 3) {
+    if (this.camAutoStopped) return;
+    this.camAutoStopped = true;
+
+    const hadCam = this.camOn || this.hasRealVideoTrack();
+    this.camOn = false;
+
+    if (this.localStream) {
+      this.localStream.getVideoTracks().forEach(t => {
+        try { t.stop(); } catch {}
+        try { this.localStream.removeTrack(t); } catch {}
+      });
+    }
+    if (this.dom.localVideo) {
+      this.dom.localVideo.srcObject = null;
+    }
+
+    this.sendMetaToOpponent();
+    this.renderUI();
+
+    if (hadCam && typeof this.dom.onNotify === 'function') {
+      this.dom.onNotify(`📷 Đã xong ${limit} ván — Camera tự tắt để tiết kiệm pin`);
+    }
   }
 
   async toggleCam() {
@@ -639,6 +667,7 @@ export class GameMediaPanel {
     this.camOn = false;
     this.micOn = false;
     this.gpsOn = false;
+    this.camAutoStopped = false;
     this.myLocation = null;
     this.oppMeta = { camOn: false, micOn: false, gpsOn: false, location: null };
     this.lastMapKey = '';
