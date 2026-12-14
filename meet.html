@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Phòng Gặp Mặt Video &amp; Vị Trí (Zoom Mini)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <style>
+    :root {
+      --bg: #07131a;
+      --panel: #0e1e28;
+      --panel-2: #142834;
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #2d8cff;
+      --accent-hover: #479bff;
+      --green: #22c55e;
+      --danger: #e5484d;
+      --text: #f3f7fa;
+      --muted: #94aab8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #102b3a 0%, var(--bg) 70%);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ==================== PRE-JOIN LOBBY ==================== */
+    #lobby-view {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .lobby-card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(14, 30, 40, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px 22px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .lobby-head {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .lobby-head h1 {
+      font-size: 21px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .lobby-head p {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+
+    .preview-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #050d12;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .preview-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      background: #07131a;
+    }
+
+    .preview-toggles {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+    }
+
+    .toggle-pill {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(7, 19, 26, 0.8);
+      color: #fff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .toggle-pill.on {
+      background: rgba(34, 197, 94, 0.25);
+      border-color: rgba(34, 197, 94, 0.65);
+      color: #bbf7d0;
+    }
+
+    .toggle-pill.off {
+      background: rgba(229, 72, 77, 0.25);
+      border-color: rgba(229, 72, 77, 0.65);
+      color: #fecaca;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(0, 0, 0, 0.32);
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+    }
+
+    .join-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .join-row input {
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 11px;
+      padding: 11px 16px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: filter 0.15s, opacity 0.15s;
+    }
+
+    .btn:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-full { width: 100%; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11.5px;
+      margin: 12px 0;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 12.5px;
+      text-align: center;
+      color: #93c5fd;
+      min-height: 18px;
+    }
+    .status-msg.error { color: #fca5a5; }
+
+    /* ==================== MEETING ROOM ==================== */
+    #room-view {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .room-topbar {
+      height: 52px;
+      padding: 0 14px;
+      background: rgba(8, 18, 25, 0.92);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .room-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      flex-shrink: 0;
+    }
+
+    .room-code-pill {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(45, 140, 255, 0.18);
+      border: 1px solid rgba(45, 140, 255, 0.45);
+      color: #bfdbfe;
+      letter-spacing: 1px;
+    }
+
+    .peer-count {
+      font-size: 12.5px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .room-main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .video-stage {
+      flex: 1;
+      min-width: 0;
+      padding: 12px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-auto-rows: minmax(190px, 1fr);
+      gap: 12px;
+      align-content: center;
+    }
+
+    .video-tile {
+      position: relative;
+      background: #0b1821;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-tile video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .video-tile.is-local video {
+      transform: scaleX(-1);
+    }
+
+    .tile-avatar {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: radial-gradient(circle at 50% 40%, #163040, #0a161f);
+    }
+
+    .tile-avatar-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(45, 140, 255, 0.25);
+      border: 2px solid rgba(45, 140, 255, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .tile-footer {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .tile-name {
+      background: rgba(0, 0, 0, 0.62);
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      backdrop-filter: blur(4px);
+      max-width: 65%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tile-badges {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tile-badge {
+      background: rgba(0, 0, 0, 0.62);
+      padding: 3px 7px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      backdrop-filter: blur(4px);
+    }
+
+    .tile-badge.gps-on {
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+    }
+
+    .map-sidebar {
+      width: 360px;
+      max-width: 44vw;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .map-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    #map {
+      flex: 1;
+      min-height: 220px;
+      background: #0a1820;
+    }
+
+    .gps-list {
+      max-height: 150px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .gps-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+    }
+
+    .gps-row:hover { background: rgba(255, 255, 255, 0.09); }
+    .gps-coords { font-family: monospace; font-size: 11px; color: var(--muted); }
+
+    .room-controls {
+      height: 68px;
+      padding: 0 12px env(safe-area-inset-bottom);
+      background: rgba(8, 18, 25, 0.96);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: var(--panel-2);
+      color: #fff;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .ctrl-btn.active {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #bbf7d0;
+    }
+
+    .ctrl-btn.off {
+      background: rgba(229, 72, 77, 0.22);
+      border-color: rgba(229, 72, 77, 0.55);
+      color: #fecaca;
+    }
+
+    .ctrl-btn.leave {
+      background: var(--danger);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(14, 30, 40, 0.96);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 999;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (max-width: 780px) {
+      .room-main { flex-direction: column; }
+      .map-sidebar {
+        width: 100%;
+        max-width: 100%;
+        height: 42%;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+      .video-stage {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        grid-auto-rows: minmax(140px, 1fr);
+        padding: 8px;
+        gap: 8px;
+      }
+      .ctrl-btn { padding: 8px 10px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- PRE-JOIN SCREEN -->
+  <section id="lobby-view">
+    <div class="lobby-card">
+      <div class="lobby-head">
+        <h1>🎥 Phòng Video &amp; Bản Đồ GPS</h1>
+        <p>Mọi người cùng vào 1 mã phòng để nhìn thấy mặt nhau và vị trí đang chia sẻ trên bản đồ.</p>
+      </div>
+
+      <div class="preview-box">
+        <video id="preview-video" autoplay playsinline muted></video>
+        <div id="preview-placeholder" class="preview-placeholder">
+          <span style="font-size:28px;">📷</span>
+          <span>Camera đang tắt</span>
+        </div>
+        <div class="preview-toggles">
+          <button id="pre-cam-btn" class="toggle-pill on">📷 Cam: Bật</button>
+          <button id="pre-mic-btn" class="toggle-pill on">🎤 Mic: Bật</button>
+          <button id="pre-gps-btn" class="toggle-pill on">📍 GPS: Bật</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="display-name">Tên hiển thị của bạn</label>
+        <input id="display-name" type="text" maxlength="20" placeholder="Ví dụ: Nam, Huy, Tú..." autocomplete="off" />
+      </div>
+
+      <button id="btn-create" class="btn btn-primary btn-full">✦ Tạo Phòng Mới (Làm Chủ Phòng)</button>
+
+      <div class="divider"><span>hoặc nhập mã phòng để vào cùng mọi người</span></div>
+
+      <div class="join-row">
+        <input id="room-code-input" type="text" maxlength="10" placeholder="Nhập mã phòng..." autocomplete="off" />
+        <button id="btn-join" class="btn btn-green">Tham gia</button>
+      </div>
+
+      <div id="lobby-status" class="status-msg"></div>
+    </div>
+  </section>
+
+  <!-- MEETING ROOM SCREEN -->
+  <section id="room-view" class="hidden">
+    <header class="room-topbar">
+      <div class="room-meta">
+        <span class="live-dot"></span>
+        <span id="room-code-display" class="room-code-pill">------</span>
+        <span id="peer-count-text" class="peer-count">1 người trong phòng</span>
+      </div>
+      <button id="btn-copy-invite" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;">
+        🔗 Copy link mời
+      </button>
+    </header>
+
+    <div class="room-main">
+      <div id="video-stage" class="video-stage"></div>
+
+      <aside id="map-sidebar" class="map-sidebar">
+        <div class="map-header">
+          <span>📍 Bản đồ vị trí trực tiếp</span>
+          <button id="btn-fit-map" class="btn btn-ghost" style="padding:3px 8px;font-size:11px;">Xem tất cả</button>
+        </div>
+        <div id="map"></div>
+        <div id="gps-list" class="gps-list"></div>
+      </aside>
+    </div>
+
+    <footer class="room-controls">
+      <button id="ctrl-mic" class="ctrl-btn active">🎤 Mic: Bật</button>
+      <button id="ctrl-cam" class="ctrl-btn active">📷 Cam: Bật</button>
+      <button id="ctrl-gps" class="ctrl-btn active">📍 GPS: Bật</button>
+      <button id="ctrl-map" class="ctrl-btn active">🗺 Bản đồ</button>
+      <button id="ctrl-leave" class="ctrl-btn leave">✕ Rời phòng</button>
+    </footer>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const HOST_PREFIX = 'tlmn-meet-host-';
+
+    const el = {
+      lobbyView: document.getElementById('lobby-view'),
+      roomView: document.getElementById('room-view'),
+      previewVideo: document.getElementById('preview-video'),
+      previewPlaceholder: document.getElementById('preview-placeholder'),
+      preCamBtn: document.getElementById('pre-cam-btn'),
+      preMicBtn: document.getElementById('pre-mic-btn'),
+      preGpsBtn: document.getElementById('pre-gps-btn'),
+      displayName: document.getElementById('display-name'),
+      roomCodeInput: document.getElementById('room-code-input'),
+      btnCreate: document.getElementById('btn-create'),
+      btnJoin: document.getElementById('btn-join'),
+      lobbyStatus: document.getElementById('lobby-status'),
+
+      roomCodeDisplay: document.getElementById('room-code-display'),
+      peerCountText: document.getElementById('peer-count-text'),
+      btnCopyInvite: document.getElementById('btn-copy-invite'),
+      videoStage: document.getElementById('video-stage'),
+      mapSidebar: document.getElementById('map-sidebar'),
+      btnFitMap: document.getElementById('btn-fit-map'),
+      gpsList: document.getElementById('gps-list'),
+
+      ctrlMic: document.getElementById('ctrl-mic'),
+      ctrlCam: document.getElementById('ctrl-cam'),
+      ctrlGps: document.getElementById('ctrl-gps'),
+      ctrlMap: document.getElementById('ctrl-map'),
+      ctrlLeave: document.getElementById('ctrl-leave'),
+      toast: document.getElementById('toast')
+    };
+
+    // State
+    let localStream = null;
+    let camEnabled = true;
+    let micEnabled = true;
+    let gpsEnabled = true;
+    let mapVisible = true;
+    let myLocation = null; // { lat, lng, accuracy, updatedAt }
+    let geoWatchId = null;
+
+    let peer = null;
+    let isHost = false;
+    let roomCode = '';
+    let myName = '';
+    let hostConn = null; // guest -> host data connection
+    const hostClients = new Map(); // host only: peerId -> { conn, info }
+    const participants = new Map(); // peerId -> { peerId, name, camOn, micOn, location }
+    const mediaCalls = new Map(); // peerId -> MediaConnection
+    const remoteStreams = new Map(); // peerId -> MediaStream
+
+    let map = null;
+    const markers = new Map(); // peerId -> L.Marker
+    let toastTimer = null;
+
+    function showToast(msg) {
+      clearTimeout(toastTimer);
+      el.toast.textContent = msg;
+      el.toast.classList.remove('hidden');
+      toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 2600);
+    }
+
+    function setLobbyStatus(msg, isErr = false) {
+      el.lobbyStatus.textContent = msg || '';
+      el.lobbyStatus.classList.toggle('error', isErr);
+    }
+
+    function randomRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // ==================== MEDIA & GPS ====================
+    async function initLocalMedia() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        camEnabled = false;
+        micEnabled = false;
+        syncToggleButtons();
+        return;
+      }
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      } catch {
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          camEnabled = false;
+        } catch {
+          localStream = new MediaStream();
+          camEnabled = false;
+          micEnabled = false;
+        }
+      }
+      applyTrackStates();
+      el.previewVideo.srcObject = localStream;
+      syncToggleButtons();
+    }
+
+    function applyTrackStates() {
+      if (!localStream) return;
+      localStream.getVideoTracks().forEach(t => (t.enabled = camEnabled));
+      localStream.getAudioTracks().forEach(t => (t.enabled = micEnabled));
+      const hasLiveVideo = camEnabled && localStream.getVideoTracks().length > 0;
+      el.previewPlaceholder.classList.toggle('hidden', hasLiveVideo);
+    }
+
+    function startGpsWatch() {
+      if (!('geolocation' in navigator) || !gpsEnabled) return;
+      stopGpsWatch();
+      geoWatchId = navigator.geolocation.watchPosition(
+        pos => {
+          myLocation = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy || 0),
+            updatedAt: Date.now()
+          };
+          broadcastMyMeta();
+          renderMapAndGpsList();
+        },
+        () => {
+          gpsEnabled = false;
+          myLocation = null;
+          syncToggleButtons();
+          broadcastMyMeta();
+        },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+      );
+    }
+
+    function stopGpsWatch() {
+      if (geoWatchId !== null && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(geoWatchId);
+        geoWatchId = null;
+      }
+    }
+
+    function syncToggleButtons() {
+      el.preCamBtn.textContent = camEnabled ? '📷 Cam: Bật' : '📷 Cam: Tắt';
+      el.preCamBtn.className = `toggle-pill ${camEnabled ? 'on' : 'off'}`;
+      el.preMicBtn.textContent = micEnabled ? '🎤 Mic: Bật' : '🎤 Mic: Tắt';
+      el.preMicBtn.className = `toggle-pill ${micEnabled ? 'on' : 'off'}`;
+      el.preGpsBtn.textContent = gpsEnabled ? '📍 GPS: Bật' : '📍 GPS: Tắt';
+      el.preGpsBtn.className = `toggle-pill ${gpsEnabled ? 'on' : 'off'}`;
+
+      el.ctrlCam.textContent = camEnabled ? '📷 Cam: Bật' : '📷 Cam: Tắt';
+      el.ctrlCam.className = `ctrl-btn ${camEnabled ? 'active' : 'off'}`;
+      el.ctrlMic.textContent = micEnabled ? '🎤 Mic: Bật' : '🎤 Mic: Tắt';
+      el.ctrlMic.className = `ctrl-btn ${micEnabled ? 'active' : 'off'}`;
+      el.ctrlGps.textContent = gpsEnabled ? '📍 GPS: Bật' : '📍 GPS: Tắt';
+      el.ctrlGps.className = `ctrl-btn ${gpsEnabled ? 'active' : 'off'}`;
+      el.ctrlMap.className = `ctrl-btn ${mapVisible ? 'active' : ''}`;
+    }
+
+    async function toggleCam() {
+      if (!camEnabled && (!localStream || localStream.getVideoTracks().length === 0)) {
+        try {
+          const vs = await navigator.mediaDevices.getUserMedia({ video: true });
+          const vt = vs.getVideoTracks()[0];
+          if (!localStream) localStream = new MediaStream();
+          localStream.addTrack(vt);
+          el.previewVideo.srcObject = localStream;
+        } catch {
+          showToast('Không thể bật Camera (kiểm tra quyền trình duyệt)');
+          return;
+        }
+      }
+      camEnabled = !camEnabled;
+      applyTrackStates();
+      syncToggleButtons();
+      broadcastMyMeta();
+      renderVideoGrid();
+    }
+
+    async function toggleMic() {
+      if (!micEnabled && (!localStream || localStream.getAudioTracks().length === 0)) {
+        try {
+          const as = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const at = as.getAudioTracks()[0];
+          if (!localStream) localStream = new MediaStream();
+          localStream.addTrack(at);
+        } catch {
+          showToast('Không thể bật Micro (kiểm tra quyền trình duyệt)');
+          return;
+        }
+      }
+      micEnabled = !micEnabled;
+      applyTrackStates();
+      syncToggleButtons();
+      broadcastMyMeta();
+      renderVideoGrid();
+    }
+
+    function toggleGps() {
+      gpsEnabled = !gpsEnabled;
+      if (gpsEnabled) {
+        startGpsWatch();
+      } else {
+        stopGpsWatch();
+        myLocation = null;
+      }
+      syncToggleButtons();
+      broadcastMyMeta();
+      renderMapAndGpsList();
+      renderVideoGrid();
+    }
+
+    // ==================== PEERJS MESH ROOM ====================
+    function myMeta() {
+      return {
+        peerId: peer ? peer.id : 'local',
+        name: myName,
+        camOn: camEnabled && !!(localStream && localStream.getVideoTracks().length),
+        micOn: micEnabled && !!(localStream && localStream.getAudioTracks().length),
+        location: gpsEnabled ? myLocation : null
+      };
+    }
+
+    function broadcastMyMeta() {
+      if (!peer || !peer.id) return;
+      const info = myMeta();
+      participants.set(peer.id, info);
+
+      if (isHost) {
+        broadcastRosterFromHost();
+      } else if (hostConn && hostConn.open) {
+        try { hostConn.send({ type: 'UPDATE', info }); } catch {}
+      }
+    }
+
+    function broadcastRosterFromHost() {
+      const roster = [...participants.values()];
+      for (const entry of hostClients.values()) {
+        if (entry.conn && entry.conn.open) {
+          try { entry.conn.send({ type: 'ROSTER', roster }); } catch {}
+        }
+      }
+      renderVideoGrid();
+      renderMapAndGpsList();
+    }
+
+    function applyRoster(roster) {
+      const validIds = new Set(roster.map(p => p.peerId));
+      for (const id of [...participants.keys()]) {
+        if (!validIds.has(id)) {
+          participants.delete(id);
+          remoteStreams.delete(id);
+          const call = mediaCalls.get(id);
+          if (call) { try { call.close(); } catch {} mediaCalls.delete(id); }
+        }
+      }
+
+      roster.forEach(p => participants.set(p.peerId, p));
+
+      // Connect WebRTC media to any new peer (deterministic initiator: peer.id < otherId)
+      if (peer && peer.id) {
+        roster.forEach(p => {
+          if (p.peerId !== peer.id && !mediaCalls.has(p.peerId) && peer.id < p.peerId) {
+            initiateMediaCall(p.peerId);
+          }
+        });
+      }
+
+      renderVideoGrid();
+      renderMapAndGpsList();
+    }
+
+    function initiateMediaCall(targetPeerId) {
+      if (!peer || !localStream) return;
+      try {
+        const call = peer.call(targetPeerId, localStream);
+        attachMediaCall(call);
+      } catch {}
+    }
+
+    function attachMediaCall(call) {
+      const remoteId = call.peer;
+      mediaCalls.set(remoteId, call);
+      call.on('stream', stream => {
+        remoteStreams.set(remoteId, stream);
+        renderVideoGrid();
+      });
+      call.on('close', () => {
+        mediaCalls.delete(remoteId);
+        remoteStreams.delete(remoteId);
+        renderVideoGrid();
+      });
+      call.on('error', () => {
+        mediaCalls.delete(remoteId);
+        remoteStreams.delete(remoteId);
+        renderVideoGrid();
+      });
+    }
+
+    function enterRoomUI() {
+      el.lobbyView.classList.add('hidden');
+      el.roomView.classList.remove('hidden');
+      el.roomCodeDisplay.textContent = roomCode;
+      initMap();
+      if (gpsEnabled) startGpsWatch();
+      renderVideoGrid();
+      renderMapAndGpsList();
+    }
+
+    function startHostRoom(code) {
+      isHost = true;
+      roomCode = code;
+      setLobbyStatus(`Đang tạo phòng ${code}...`);
+
+      peer = new window.Peer(HOST_PREFIX + code, { debug: 0 });
+
+      peer.on('open', () => {
+        participants.set(peer.id, myMeta());
+        enterRoomUI();
+        showToast(`Phòng ${code} đã sẵn sàng! Copy link gửi mọi người.`);
+      });
+
+      peer.on('connection', conn => {
+        conn.on('data', msg => {
+          if (!msg) return;
+          if ((msg.type === 'JOIN' || msg.type === 'UPDATE') && msg.info) {
+            hostClients.set(conn.peer, { conn, info: msg.info });
+            participants.set(conn.peer, msg.info);
+            broadcastRosterFromHost();
+            // Host also initiates media call if host.id < guest.id
+            if (!mediaCalls.has(conn.peer) && peer.id < conn.peer) {
+              initiateMediaCall(conn.peer);
+            }
+          }
+        });
+
+        conn.on('close', () => {
+          hostClients.delete(conn.peer);
+          participants.delete(conn.peer);
+          remoteStreams.delete(conn.peer);
+          const c = mediaCalls.get(conn.peer);
+          if (c) { try { c.close(); } catch {} mediaCalls.delete(conn.peer); }
+          broadcastRosterFromHost();
+        });
+      });
+
+      peer.on('call', call => {
+        call.answer(localStream || new MediaStream());
+        attachMediaCall(call);
+      });
+
+      peer.on('error', err => {
+        setLobbyStatus(
+          err.type === 'unavailable-id'
+            ? `Phòng ${code} đã tồn tại — hãy bấm "Tham gia" để vào phòng này!`
+            : `Lỗi kết nối: ${err.type}`,
+          true
+        );
+      });
+    }
+
+    function joinGuestRoom(code) {
+      isHost = false;
+      roomCode = code;
+      setLobbyStatus(`Đang kết nối vào phòng ${code}...`);
+
+      peer = new window.Peer({ debug: 0 });
+
+      peer.on('open', () => {
+        participants.set(peer.id, myMeta());
+        hostConn = peer.connect(HOST_PREFIX + code, { reliable: true });
+
+        hostConn.on('open', () => {
+          hostConn.send({ type: 'JOIN', info: myMeta() });
+          enterRoomUI();
+          showToast(`Đã vào phòng ${code}!`);
+        });
+
+        hostConn.on('data', msg => {
+          if (msg && msg.type === 'ROSTER' && Array.isArray(msg.roster)) {
+            applyRoster(msg.roster);
+          }
+        });
+
+        hostConn.on('close', () => {
+          showToast('Chủ phòng đã đóng phòng!');
+          leaveRoom();
+        });
+
+        hostConn.on('error', () => {
+          setLobbyStatus(`Không tìm thấy phòng ${code}. Hãy kiểm tra lại mã!`, true);
+        });
+      });
+
+      peer.on('call', call => {
+        call.answer(localStream || new MediaStream());
+        attachMediaCall(call);
+      });
+
+      peer.on('error', err => {
+        setLobbyStatus(
+          err.type === 'peer-unavailable'
+            ? `Phòng ${code} không tồn tại hoặc chủ phòng đã thoát.`
+            : `Lỗi kết nối: ${err.type}`,
+          true
+        );
+      });
+    }
+
+    function leaveRoom() {
+      stopGpsWatch();
+      for (const call of mediaCalls.values()) { try { call.close(); } catch {} }
+      mediaCalls.clear();
+      remoteStreams.clear();
+      hostClients.clear();
+      participants.clear();
+      if (hostConn) { try { hostConn.close(); } catch {} hostConn = null; }
+      if (peer) { try { peer.destroy(); } catch {} peer = null; }
+      for (const m of markers.values()) { if (map) map.removeLayer(m); }
+      markers.clear();
+
+      el.roomView.classList.add('hidden');
+      el.lobbyView.classList.remove('hidden');
+      setLobbyStatus('');
+    }
+
+    // ==================== VIDEO GRID RENDER ====================
+    function renderVideoGrid() {
+      const list = [...participants.values()];
+      el.peerCountText.textContent = `${list.length} người trong phòng`;
+
+      // Reuse existing tiles to avoid video flicker
+      const activeIds = new Set(list.map(p => p.peerId));
+      [...el.videoStage.children].forEach(node => {
+        if (!activeIds.has(node.dataset.peerId)) node.remove();
+      });
+
+      list.forEach(p => {
+        const isLocal = peer && p.peerId === peer.id;
+        let tile = el.videoStage.querySelector(`.video-tile[data-peer-id="${CSS.escape(p.peerId)}"]`);
+
+        if (!tile) {
+          tile = document.createElement('div');
+          tile.className = `video-tile${isLocal ? ' is-local' : ''}`;
+          tile.dataset.peerId = p.peerId;
+          tile.innerHTML = `
+            <video autoplay playsinline ${isLocal ? 'muted' : ''}></video>
+            <div class="tile-avatar">
+              <div class="tile-avatar-circle"></div>
+              <div class="tile-avatar-name" style="font-size:13px;color:#94aab8;"></div>
+            </div>
+            <div class="tile-footer">
+              <span class="tile-name"></span>
+              <span class="tile-badges"></span>
+            </div>
+          `;
+          el.videoStage.appendChild(tile);
+        }
+
+        const videoEl = tile.querySelector('video');
+        const avatarEl = tile.querySelector('.tile-avatar');
+        const circleEl = tile.querySelector('.tile-avatar-circle');
+        const avatarNameEl = tile.querySelector('.tile-avatar-name');
+        const nameEl = tile.querySelector('.tile-name');
+        const badgesEl = tile.querySelector('.tile-badges');
+
+        const stream = isLocal ? localStream : remoteStreams.get(p.peerId);
+        if (stream && videoEl.srcObject !== stream) {
+          videoEl.srcObject = stream;
+        }
+
+        const showVideo = !!(stream && p.camOn && stream.getVideoTracks().length > 0);
+        avatarEl.classList.toggle('hidden', showVideo);
+        circleEl.textContent = (p.name || '?').trim().charAt(0).toUpperCase();
+        avatarNameEl.textContent = p.camOn ? 'Đang kết nối camera...' : 'Camera đang tắt';
+
+        nameEl.textContent = isLocal ? `${p.name} (Bạn)` : p.name;
+        badgesEl.innerHTML = `
+          <span class="tile-badge">${p.micOn ? '🎤' : '🔇'}</span>
+          ${p.location ? '<span class="tile-badge gps-on">📍 GPS</span>' : ''}
+        `;
+      });
+    }
+
+    // ==================== LEAFLET MAP RENDER ====================
+    function initMap() {
+      if (map || typeof window.L === 'undefined') return;
+      map = L.map('map', { zoomControl: true }).setView([16.047, 108.206], 5);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+      setTimeout(() => map && map.invalidateSize(), 200);
+    }
+
+    function renderMapAndGpsList() {
+      const list = [...participants.values()];
+      const activeIds = new Set(list.map(p => p.peerId));
+
+      // Remove stale markers
+      for (const [id, marker] of markers.entries()) {
+        if (!activeIds.has(id) || !participants.get(id)?.location) {
+          if (map) map.removeLayer(marker);
+          markers.delete(id);
+        }
+      }
+
+      const rows = [];
+      list.forEach(p => {
+        const isLocal = peer && p.peerId === peer.id;
+        const label = isLocal ? `${p.name} (Bạn)` : p.name;
+
+        if (p.location && map) {
+          const { lat, lng, accuracy } = p.location;
+          const popupHtml = `<strong>${escapeHtml(label)}</strong><br/>${lat.toFixed(5)}, ${lng.toFixed(5)}${accuracy ? ` (±${accuracy}m)` : ''}`;
+
+          if (markers.has(p.peerId)) {
+            markers.get(p.peerId).setLatLng([lat, lng]).setPopupContent(popupHtml);
+          } else {
+            const m = L.marker([lat, lng]).addTo(map).bindPopup(popupHtml);
+            markers.set(p.peerId, m);
+          }
+
+          rows.push(`
+            <div class="gps-row" data-lat="${lat}" data-lng="${lng}">
+              <strong>📍 ${escapeHtml(label)}</strong>
+              <span class="gps-coords">${lat.toFixed(4)}, ${lng.toFixed(4)}</span>
+            </div>
+          `);
+        } else {
+          rows.push(`
+            <div class="gps-row" style="opacity:0.55;cursor:default;">
+              <span>${escapeHtml(label)}</span>
+              <span class="gps-coords">Chưa bật GPS</span>
+            </div>
+          `);
+        }
+      });
+
+      el.gpsList.innerHTML = rows.join('');
+      el.gpsList.querySelectorAll('.gps-row[data-lat]').forEach(row => {
+        row.addEventListener('click', () => {
+          const lat = parseFloat(row.dataset.lat);
+          const lng = parseFloat(row.dataset.lng);
+          if (map && !Number.isNaN(lat) && !Number.isNaN(lng)) {
+            map.setView([lat, lng], 15);
+          }
+        });
+      });
+    }
+
+    function fitAllMarkers() {
+      if (!map || markers.size === 0) return;
+      const group = L.featureGroup([...markers.values()]);
+      map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 15 });
+    }
+
+    // ==================== EVENTS ====================
+    el.preCamBtn.addEventListener('click', toggleCam);
+    el.preMicBtn.addEventListener('click', toggleMic);
+    el.preGpsBtn.addEventListener('click', toggleGps);
+
+    el.ctrlCam.addEventListener('click', toggleCam);
+    el.ctrlMic.addEventListener('click', toggleMic);
+    el.ctrlGps.addEventListener('click', toggleGps);
+    el.ctrlMap.addEventListener('click', () => {
+      mapVisible = !mapVisible;
+      el.mapSidebar.classList.toggle('hidden', !mapVisible);
+      syncToggleButtons();
+      if (mapVisible && map) setTimeout(() => map.invalidateSize(), 150);
+    });
+    el.ctrlLeave.addEventListener('click', leaveRoom);
+    el.btnFitMap.addEventListener('click', fitAllMarkers);
+
+    el.btnCopyInvite.addEventListener('click', () => {
+      const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      navigator.clipboard?.writeText(url).then(
+        () => showToast('Đã copy link mời phòng!'),
+        () => showToast(`Mã phòng: ${roomCode}`)
+      );
+    });
+
+    el.btnCreate.addEventListener('click', () => {
+      myName = el.displayName.value.trim() || 'Chủ phòng';
+      localStorage.setItem('tlmn_meet_name', myName);
+      startHostRoom(randomRoomCode());
+    });
+
+    el.btnJoin.addEventListener('click', () => {
+      const code = el.roomCodeInput.value.trim().toUpperCase();
+      if (!code || code.length < 4) {
+        setLobbyStatus('Vui lòng nhập mã phòng hợp lệ!', true);
+        return;
+      }
+      myName = el.displayName.value.trim() || 'Thành viên';
+      localStorage.setItem('tlmn_meet_name', myName);
+      joinGuestRoom(code);
+    });
+
+    window.addEventListener('load', () => {
+      const saved = localStorage.getItem('tlmn_meet_name') || localStorage.getItem('tlmn_player_name');
+      if (saved) el.displayName.value = saved;
+
+      const params = new URLSearchParams(window.location.search);
+      const invite = params.get('room');
+      if (invite) {
+        el.roomCodeInput.value = invite.trim().toUpperCase();
+      }
+
+      initLocalMedia();
+    });
+  </script>
+</body>
+</html>
