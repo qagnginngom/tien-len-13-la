@@ -281,6 +281,10 @@ export class OnlineSession {
       this.callbacks.onRoomReady(this.roomCode);
     });
 
+    this.peer.on('call', call => {
+      if (this.callbacks.onIncomingCall) this.callbacks.onIncomingCall(call);
+    });
+
     this.peer.on('connection', conn => {
       if (this.conn && this.conn.open) {
         conn.on('open', () => {
@@ -328,6 +332,10 @@ export class OnlineSession {
 
     this.peer = new window.Peer({ debug: 1 });
 
+    this.peer.on('call', call => {
+      if (this.callbacks.onIncomingCall) this.callbacks.onIncomingCall(call);
+    });
+
     this.peer.on('open', () => {
       const targetId = PEER_PREFIX + this.roomCode;
       this.conn = this.peer.connect(targetId, { reliable: true });
@@ -373,6 +381,11 @@ export class OnlineSession {
       return;
     }
 
+    if (msg.type === 'PEER_MEDIA_META') {
+      if (this.callbacks.onPeerMediaMeta) this.callbacks.onPeerMediaMeta(msg.meta);
+      return;
+    }
+
     if (!this.game) return;
 
     if (msg.type === 'PLAY') {
@@ -398,6 +411,25 @@ export class OnlineSession {
       this.callbacks.onToast(msg.message, msg.isError);
     } else if (msg.type === 'ERROR') {
       this.callbacks.onError(msg.message);
+    } else if (msg.type === 'PEER_MEDIA_META') {
+      if (this.callbacks.onPeerMediaMeta) this.callbacks.onPeerMediaMeta(msg.meta);
+    }
+  }
+
+  sendPeerMediaMeta(meta) {
+    if (this.conn && this.conn.open) {
+      try {
+        this.conn.send({ type: 'PEER_MEDIA_META', meta });
+      } catch {}
+    }
+  }
+
+  callOpponent(stream) {
+    if (!this.peer || !this.conn || !this.conn.peer) return null;
+    try {
+      return this.peer.call(this.conn.peer, stream);
+    } catch {
+      return null;
     }
   }
 

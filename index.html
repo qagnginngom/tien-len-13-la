@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <!-- PeerJS for zero-server WebRTC P2P multiplayer (works on GitHub Pages) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
@@ -107,7 +107,7 @@
         <button id="btn-peek" class="icon-btn peek-btn hidden" title="Soi / Ẩn bài đối thủ (Phím V)">
           👁
         </button>
-        <button id="btn-open-zoom" class="icon-btn hidden" title="Mở phòng Video &amp; GPS (Zoom) của bàn này">🎥</button>
+        <button id="btn-open-zoom" class="icon-btn hidden" title="Mở / Ẩn bảng Camera &amp; GPS đối thủ">🎥</button>
         <button id="btn-rotate" class="icon-btn rotate-btn" title="Xoay ngang / Toàn màn hình (Điện thoại)">↻</button>
         <button id="btn-sound" class="icon-btn" title="Bật / Tắt âm thanh">🔊</button>
         <button id="btn-rules-ingame" class="icon-btn" title="Luật chơi">?</button>
@@ -172,6 +172,48 @@
         <div id="my-hand" class="my-hand"></div>
       </section>
     </main>
+
+    <!-- FLOATING DRAGGABLE & RESIZABLE VIDEO + GPS PANEL -->
+    <div id="video-panel" class="video-panel hidden">
+      <div id="vp-header" class="vp-header">
+        <div class="vp-title-wrap">
+          <span class="vp-title">🎥 Camera &amp; GPS</span>
+          <span id="vp-opp-status" class="vp-status">📷 Tắt • 🔇 Tắt</span>
+        </div>
+        <div class="vp-head-btns">
+          <button id="vp-expand" class="vp-icon-btn" title="Phóng to / Thu nhỏ bảng">⤢</button>
+          <button id="vp-close" class="vp-icon-btn" title="Thu gọn bảng">✕</button>
+        </div>
+      </div>
+
+      <div class="vp-video-area">
+        <video id="vp-remote-video" autoplay playsinline></video>
+        <div id="vp-remote-placeholder" class="vp-placeholder">
+          <span style="font-size:24px;">📷</span>
+          <span id="vp-remote-placeholder-text">Đối thủ chưa bật camera</span>
+        </div>
+        <div id="vp-local-wrap" class="vp-local-pip hidden">
+          <video id="vp-local-video" autoplay playsinline muted></video>
+        </div>
+      </div>
+
+      <div id="vp-gps-section" class="vp-gps-section">
+        <div class="vp-gps-bar">
+          <span id="vp-gps-text" class="vp-gps-text">📍 Đối thủ chưa bật GPS</span>
+          <a id="vp-gps-link" class="vp-gps-link hidden" href="#" target="_blank" rel="noopener">Mở Maps ↗</a>
+        </div>
+        <iframe id="vp-gps-iframe" class="vp-gps-iframe hidden" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+
+      <div class="vp-controls">
+        <button id="vp-btn-cam" class="vp-ctrl-btn off">📷 Tắt</button>
+        <button id="vp-btn-mic" class="vp-ctrl-btn off">🔇 Tắt</button>
+        <button id="vp-btn-gps" class="vp-ctrl-btn off">📍 Tắt</button>
+        <button id="vp-btn-map" class="vp-ctrl-btn on">🗺 Map</button>
+      </div>
+
+      <div id="vp-resize-handle" class="vp-resize-handle" title="Kéo để đổi kích thước bảng"></div>
+    </div>
   </div>
 
   <!-- ROUND OVER MODAL -->
@@ -213,6 +255,6 @@
   <!-- TOAST NOTIFICATION -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="app.js?v=16"></script>
+  <script type="module" src="app.js?v=17"></script>
 </body>
 </html>

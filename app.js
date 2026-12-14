@@ -10,10 +10,11 @@ import {
   sortHandForTurn,
   findPlayableCombos
 } from './engine.js?v=15';
-import { OnlineSession, BotSession } from './network.js?v=15';
+import { OnlineSession, BotSession } from './network.js?v=17';
 import { sound } from './sound.js?v=15';
 import { PresenceReporter } from './presence.js?v=15';
 import { initPermissionGate } from './permissions.js?v=15';
+import { GameMediaPanel } from './media-panel.js?v=17';
 
 // DOM refs
 const el = {
@@ -105,6 +106,30 @@ const SORT_LABELS = {
   combo: '⇅ Xếp: Theo bộ',
   asc: '⇅ Xếp: 3 → 2'
 };
+
+// Floating draggable & resizable in-game Video + GPS panel
+const mediaPanel = new GameMediaPanel({
+  btnTogglePanel: el.btnOpenZoom,
+  panel: document.getElementById('video-panel'),
+  header: document.getElementById('vp-header'),
+  oppStatusBadge: document.getElementById('vp-opp-status'),
+  btnExpand: document.getElementById('vp-expand'),
+  btnClose: document.getElementById('vp-close'),
+  remoteVideo: document.getElementById('vp-remote-video'),
+  remotePlaceholder: document.getElementById('vp-remote-placeholder'),
+  remotePlaceholderText: document.getElementById('vp-remote-placeholder-text'),
+  localVideoWrap: document.getElementById('vp-local-wrap'),
+  localVideo: document.getElementById('vp-local-video'),
+  gpsSection: document.getElementById('vp-gps-section'),
+  gpsText: document.getElementById('vp-gps-text'),
+  gpsLink: document.getElementById('vp-gps-link'),
+  gpsIframe: document.getElementById('vp-gps-iframe'),
+  btnCam: document.getElementById('vp-btn-cam'),
+  btnMic: document.getElementById('vp-btn-mic'),
+  btnGps: document.getElementById('vp-btn-gps'),
+  btnMap: document.getElementById('vp-btn-map'),
+  resizeHandle: document.getElementById('vp-resize-handle')
+});
 
 // Live ephemeral presence (only connects when admin.html is open)
 const presence = new PresenceReporter();
@@ -232,6 +257,7 @@ function switchToLobby() {
   document.body.classList.remove('in-game');
   activeRoomCode = '';
   activeRoomRole = '';
+  mediaPanel.stop();
   updateZoomButton();
   if (session) {
     session.destroy();
@@ -275,6 +301,15 @@ function createSessionCallbacks() {
     },
     onConnected() {
       switchToGame();
+      if (activeRoomCode && session) {
+        mediaPanel.start(session);
+      }
+    },
+    onIncomingCall(call) {
+      mediaPanel.handleIncomingCall(call);
+    },
+    onPeerMediaMeta(meta) {
+      mediaPanel.handlePeerMediaMeta(meta);
     },
     onState(state) {
       handleStateUpdate(state);
@@ -331,18 +366,6 @@ el.btnPlayBot.addEventListener('click', () => {
 el.btnCancelRoom.addEventListener('click', () => {
   switchToLobby();
 });
-
-if (el.btnOpenZoom) {
-  el.btnOpenZoom.addEventListener('click', () => {
-    if (!activeRoomCode) return;
-    const name = getPlayerName(activeRoomRole === 'host' ? 'Chủ Phòng' : 'Người Chơi');
-    const url = new URL('meet.html', window.location.href);
-    url.searchParams.set('room', activeRoomCode);
-    url.searchParams.set('name', name);
-    if (activeRoomRole) url.searchParams.set('role', activeRoomRole);
-    window.open(url.toString(), '_blank', 'noopener');
-  });
-}
 
 el.btnCopyCode.addEventListener('click', async () => {
   const code = el.displayRoomCode.textContent;
