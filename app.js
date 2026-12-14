@@ -14,7 +14,7 @@ import { OnlineSession, BotSession } from './network.js?v=19';
 import { sound } from './sound.js?v=15';
 import { PresenceReporter } from './presence.js?v=15';
 import { initPermissionGate } from './permissions.js?v=15';
-import { GameMediaPanel } from './media-panel.js?v=19';
+import { GameMediaPanel } from './media-panel.js?v=20';
 
 // DOM refs
 const el = {

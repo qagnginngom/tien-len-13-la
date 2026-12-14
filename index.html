@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=20" />
   <!-- PeerJS for zero-server WebRTC P2P multiplayer (works on GitHub Pages) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
@@ -174,7 +174,7 @@
     </main>
 
     <!-- FLOATING DRAGGABLE & RESIZABLE VIDEO + GPS PANEL -->
-    <div id="video-panel" class="video-panel hidden">
+    <div id="video-panel" class="video-panel vp-collapsed">
       <div id="vp-header" class="vp-header">
         <div class="vp-title-wrap">
           <span class="vp-title">🎥 Camera &amp; GPS</span>
@@ -255,6 +255,6 @@
   <!-- TOAST NOTIFICATION -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="app.js?v=19"></script>
+  <script type="module" src="app.js?v=20"></script>
 </body>
 </html>

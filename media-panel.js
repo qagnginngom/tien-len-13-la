@@ -97,7 +97,7 @@ export class GameMediaPanel {
 
   setPanelOpen(open) {
     this.panelOpen = open;
-    this.dom.panel?.classList.toggle('hidden', !open);
+    this.dom.panel?.classList.toggle('vp-collapsed', !open);
     this.dom.btnTogglePanel?.classList.toggle('active', open);
     if (open) {
       this.attachStreamsToVideos();

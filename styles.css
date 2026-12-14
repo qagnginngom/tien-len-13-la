@@ -439,6 +439,13 @@ input[type="text"]:focus {
   flex-direction: column;
   overflow: hidden;
   z-index: 90;
+  transition: opacity 0.16s ease;
+}
+
+.video-panel.vp-collapsed {
+  opacity: 0.001;
+  pointer-events: none;
+  z-index: -1;
 }
 
 .video-panel.expanded {
