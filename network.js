@@ -18,6 +18,12 @@ import {
 } from './engine.js';
 
 const PEER_PREFIX = 'tlmn13-room-';
+const PEER_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]
+};
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -274,7 +280,8 @@ export class OnlineSession {
 
     const peerId = PEER_PREFIX + this.roomCode;
     this.peer = new window.Peer(peerId, {
-      debug: 1
+      debug: 1,
+      config: PEER_CONFIG
     });
 
     this.peer.on('open', () => {
@@ -330,7 +337,7 @@ export class OnlineSession {
     this.playerName = playerName || 'Khách';
     this.roomCode = roomCode.trim().toUpperCase();
 
-    this.peer = new window.Peer({ debug: 1 });
+    this.peer = new window.Peer({ debug: 1, config: PEER_CONFIG });
 
     this.peer.on('call', call => {
       if (this.callbacks.onIncomingCall) this.callbacks.onIncomingCall(call);

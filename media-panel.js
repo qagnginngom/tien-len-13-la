@@ -27,6 +27,30 @@ function buildOsmEmbedUrl(lat, lng) {
   return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat.toFixed(5)},${lng.toFixed(5)}`;
 }
 
+/**
+ * Creates a lightweight 16x16 black canvas video track so WebRTC SDP offers
+ * ALWAYS negotiate a valid bidirectional `m=video` line even when the local
+ * user has no webcam or denied camera permission.
+ */
+function createDummyVideoTrack() {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 16;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, 16, 16);
+    }
+    const stream = canvas.captureStream(1);
+    const track = stream.getVideoTracks()[0] || null;
+    if (track) track._isDummy = true;
+    return track;
+  } catch {
+    return null;
+  }
+}
+
 export class GameMediaPanel {
   constructor(dom) {
     this.dom = dom;
@@ -46,6 +70,8 @@ export class GameMediaPanel {
     this.myLocation = null; // { lat, lng, accuracy }
     this.oppMeta = { camOn: false, micOn: false, gpsOn: false, location: null };
     this.lastMapKey = '';
+    this.dummyTrack = null;
+    this.retryTimer = null;
 
     this.bindUI();
     this.enableDragAndResize();
@@ -220,13 +246,43 @@ export class GameMediaPanel {
     this.localStream.getAudioTracks().forEach(t => (t.enabled = this.micOn));
   }
 
+  getCallStream() {
+    if (this.localStream && this.localStream.getVideoTracks().length > 0) {
+      return this.localStream;
+    }
+    // Ensure at least 1 video track exists in the stream so SDP negotiates m=video sendrecv
+    if (!this.dummyTrack || this.dummyTrack.readyState === 'ended') {
+      this.dummyTrack = createDummyVideoTrack();
+    }
+    const tracks = [];
+    if (this.dummyTrack) tracks.push(this.dummyTrack);
+    if (this.localStream) {
+      this.localStream.getAudioTracks().forEach(t => tracks.push(t));
+    }
+    return new MediaStream(tracks);
+  }
+
+  hasRealVideoTrack() {
+    return !!(
+      this.localStream &&
+      this.localStream.getVideoTracks().some(t => !t._isDummy && t.readyState !== 'ended')
+    );
+  }
+
+  hasRealAudioTrack() {
+    return !!(
+      this.localStream &&
+      this.localStream.getAudioTracks().some(t => t.readyState !== 'ended')
+    );
+  }
+
   initiateCall() {
     if (!this.session || typeof this.session.callOpponent !== 'function') return;
     if (this.mediaCall) {
       try { this.mediaCall.close(); } catch {}
       this.mediaCall = null;
     }
-    const stream = this.localStream || new MediaStream();
+    const stream = this.getCallStream();
     const call = this.session.callOpponent(stream);
     if (call) this.bindMediaCall(call);
   }
@@ -236,7 +292,7 @@ export class GameMediaPanel {
     if (this._mediaReadyPromise) {
       try { await this._mediaReadyPromise; } catch {}
     }
-    const stream = this.localStream || new MediaStream();
+    const stream = this.getCallStream();
     try {
       call.answer(stream);
       this.bindMediaCall(call);
@@ -246,6 +302,7 @@ export class GameMediaPanel {
   bindMediaCall(call) {
     this.mediaCall = call;
     call.on('stream', stream => {
+      clearTimeout(this.retryTimer);
       this.remoteStream = stream;
       this.attachStreamsToVideos();
       this.renderUI();
@@ -268,6 +325,7 @@ export class GameMediaPanel {
 
   handlePeerMediaMeta(meta) {
     if (!meta) return;
+    const prevCam = this.oppMeta.camOn;
     this.oppMeta = {
       camOn: Boolean(meta.camOn),
       micOn: Boolean(meta.micOn),
@@ -275,13 +333,23 @@ export class GameMediaPanel {
       location: meta.location || null
     };
     this.renderUI();
+
+    // If opponent reports camera ON but we haven't received their stream yet, retry call cleanly
+    if (this.oppMeta.camOn && (!this.remoteStream || !prevCam)) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => {
+        if (this.session && this.oppMeta.camOn && !this.remoteStream) {
+          this.initiateCall();
+        }
+      }, 1500);
+    }
   }
 
   sendMetaToOpponent() {
     if (!this.session || typeof this.session.sendPeerMediaMeta !== 'function') return;
     this.session.sendPeerMediaMeta({
-      camOn: this.camOn && !!(this.localStream && this.localStream.getVideoTracks().length),
-      micOn: this.micOn && !!(this.localStream && this.localStream.getAudioTracks().length),
+      camOn: this.camOn && this.hasRealVideoTrack(),
+      micOn: this.micOn && this.hasRealAudioTrack(),
       gpsOn: this.gpsOn,
       location: this.gpsOn ? this.myLocation : null
     });
@@ -339,9 +407,20 @@ export class GameMediaPanel {
     const d = this.dom;
     if (d.localVideo && this.localStream && d.localVideo.srcObject !== this.localStream) {
       d.localVideo.srcObject = this.localStream;
+      d.localVideo.play?.().catch(() => {});
     }
-    if (d.remoteVideo && this.remoteStream && d.remoteVideo.srcObject !== this.remoteStream) {
-      d.remoteVideo.srcObject = this.remoteStream;
+    if (d.remoteVideo && this.remoteStream) {
+      if (d.remoteVideo.srcObject !== this.remoteStream) {
+        d.remoteVideo.srcObject = this.remoteStream;
+      }
+      const p = d.remoteVideo.play?.();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // If browser blocks unmuted autoplay, fallback to muted so video still renders immediately
+          d.remoteVideo.muted = true;
+          d.remoteVideo.play?.().catch(() => {});
+        });
+      }
     }
   }
 
@@ -541,10 +620,15 @@ export class GameMediaPanel {
   }
 
   stop() {
+    clearTimeout(this.retryTimer);
     this.stopGpsWatch();
     if (this.mediaCall) {
       try { this.mediaCall.close(); } catch {}
       this.mediaCall = null;
+    }
+    if (this.dummyTrack) {
+      try { this.dummyTrack.stop(); } catch {}
+      this.dummyTrack = null;
     }
     if (this.localStream) {
       try { this.localStream.getTracks().forEach(t => t.stop()); } catch {}
