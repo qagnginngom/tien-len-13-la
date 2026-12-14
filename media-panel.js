@@ -140,7 +140,7 @@ export class GameMediaPanel {
         audio: wantMic
       });
       this.camOn = this.localStream.getVideoTracks().length > 0;
-      this.micOn = this.localStream.getAudioTracks().length > 0;
+      this.micOn = false; // Default muted on both sides until manually enabled
     } catch {
       // Fallback: try video only, then audio only
       this.localStream = new MediaStream();
@@ -155,7 +155,7 @@ export class GameMediaPanel {
         try {
           const as = await navigator.mediaDevices.getUserMedia({ audio: true });
           as.getAudioTracks().forEach(t => this.localStream.addTrack(t));
-          this.micOn = this.localStream.getAudioTracks().length > 0;
+          this.micOn = false;
         } catch {}
       }
     }
