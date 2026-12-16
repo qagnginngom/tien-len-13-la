@@ -10,7 +10,7 @@ import {
   sortHandForTurn,
   findPlayableCombos
 } from './engine.js?v=15';
-import { OnlineSession, BotSession } from './network.js?v=23';
+import { OnlineSession, BotSession } from './network.js?v=24';
 import { sound } from './sound.js?v=15';
 import { PresenceReporter } from './presence.js?v=15';
 import { initPermissionGate } from './permissions.js?v=15';
