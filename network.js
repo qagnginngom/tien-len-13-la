@@ -21,9 +21,31 @@ const PEER_PREFIX = 'tlmn13-room-';
 const PEER_CONFIG = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ]
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    {
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject'
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelayproject',
+      credential: 'openrelayproject'
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+      username: 'openrelayproject',
+      credential: 'openrelayproject'
+    }
+  ],
+  iceCandidatePoolSize: 10
 };
+
+const SIGNALING_TIMEOUT_MS = 12000;
+const CONNECT_TIMEOUT_MS = 12000;
+const MAX_JOIN_RETRIES = 1;
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -259,13 +281,49 @@ class AuthoritativeGame {
  */
 export class OnlineSession {
   constructor(callbacks) {
-    this.callbacks = callbacks; // { onRoomReady, onConnected, onState, onToast, onDisconnected, onError }
+    this.callbacks = callbacks; // { onRoomReady, onConnected, onState, onToast, onDisconnected, onError, onStatus }
     this.peer = null;
     this.conn = null;
     this.role = null;
     this.roomCode = null;
     this.game = null;
     this.playerName = '';
+    this.isConnected = false;
+    this.retryCount = 0;
+    this.signalingTimer = null;
+    this.connectTimer = null;
+    this._onVisibilityChange = null;
+  }
+
+  clearTimers() {
+    if (this.signalingTimer) {
+      clearTimeout(this.signalingTimer);
+      this.signalingTimer = null;
+    }
+    if (this.connectTimer) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+    }
+  }
+
+  _bindPeerKeepAlive() {
+    if (!this.peer) return;
+    this.peer.on('disconnected', () => {
+      if (this.peer && !this.peer.destroyed) {
+        try {
+          this.peer.reconnect();
+        } catch {}
+      }
+    });
+
+    this._onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && this.peer && !this.peer.destroyed && this.peer.disconnected) {
+        try {
+          this.peer.reconnect();
+        } catch {}
+      }
+    };
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
   }
 
   createRoom(playerName) {
@@ -281,10 +339,20 @@ export class OnlineSession {
     const peerId = PEER_PREFIX + this.roomCode;
     this.peer = new window.Peer(peerId, {
       debug: 1,
+      pingInterval: 5000,
       config: PEER_CONFIG
     });
 
+    this._bindPeerKeepAlive();
+
+    this.signalingTimer = setTimeout(() => {
+      if (!this.peer || this.peer.open) return;
+      this.destroy();
+      this.callbacks.onError('Không kết nối được máy chủ trung gian (PeerJS). Kiểm tra mạng hoặc tắt chặn quảng cáo rồi thử lại!');
+    }, SIGNALING_TIMEOUT_MS);
+
     this.peer.on('open', () => {
+      this.clearTimers();
       this.callbacks.onRoomReady(this.roomCode);
     });
 
@@ -301,26 +369,42 @@ export class OnlineSession {
         return;
       }
 
+      if (this.conn && !this.conn.open) {
+        try { this.conn.close(); } catch {}
+      }
+
       this.conn = conn;
       this.conn.on('open', () => {
+        this.isConnected = true;
         // Wait for HELLO from guest
       });
 
       this.conn.on('data', msg => this.handleHostMessage(msg));
 
       this.conn.on('close', () => {
-        this.callbacks.onDisconnected('Đối thủ đã rời phòng.');
+        if (this.conn === conn && this.isConnected) {
+          this.isConnected = false;
+          this.callbacks.onDisconnected('Đối thủ đã rời phòng.');
+        }
       });
 
       this.conn.on('error', () => {
-        this.callbacks.onDisconnected('Mất kết nối với đối thủ.');
+        if (this.conn === conn && this.isConnected) {
+          this.isConnected = false;
+          this.callbacks.onDisconnected('Mất kết nối với đối thủ.');
+        }
       });
     });
 
     this.peer.on('error', err => {
+      this.clearTimers();
       if (err.type === 'unavailable-id') {
         // Retry with new code
         this.createRoom(playerName);
+        return;
+      }
+      if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
+        this.callbacks.onError('Mất kết nối máy chủ trung gian. Vui lòng thử lại!');
         return;
       }
       this.callbacks.onError(`Lỗi kết nối: ${err.message || err.type}`);
@@ -336,38 +420,121 @@ export class OnlineSession {
     this.role = 'guest';
     this.playerName = playerName || 'Khách';
     this.roomCode = roomCode.trim().toUpperCase();
+    this.retryCount = 0;
 
-    this.peer = new window.Peer({ debug: 1, config: PEER_CONFIG });
+    this.peer = new window.Peer({
+      debug: 1,
+      pingInterval: 5000,
+      config: PEER_CONFIG
+    });
+
+    this._bindPeerKeepAlive();
+
+    this.signalingTimer = setTimeout(() => {
+      if (!this.peer || this.peer.open) return;
+      this.destroy();
+      this.callbacks.onError('Không kết nối được máy chủ trung gian (PeerJS). Kiểm tra mạng hoặc thử lại!');
+    }, SIGNALING_TIMEOUT_MS);
 
     this.peer.on('call', call => {
       if (this.callbacks.onIncomingCall) this.callbacks.onIncomingCall(call);
     });
 
     this.peer.on('open', () => {
-      const targetId = PEER_PREFIX + this.roomCode;
-      this.conn = this.peer.connect(targetId, { reliable: true });
-
-      this.conn.on('open', () => {
-        this.conn.send({ type: 'HELLO', name: this.playerName });
-        this.callbacks.onConnected();
-      });
-
-      this.conn.on('data', msg => this.handleGuestMessage(msg));
-
-      this.conn.on('close', () => {
-        this.callbacks.onDisconnected('Chủ phòng đã đóng bàn.');
-      });
-
-      this.conn.on('error', () => {
-        this.callbacks.onError('Không thể kết nối đến chủ phòng.');
-      });
+      this.clearTimers();
+      this._attemptJoinConnection();
     });
 
     this.peer.on('error', err => {
+      this.clearTimers();
       if (err.type === 'peer-unavailable') {
-        this.callbacks.onError(`Không tìm thấy phòng "${this.roomCode}". Kiểm tra lại mã phòng!`);
+        this.destroy();
+        this.callbacks.onError(`Không tìm thấy phòng "${this.roomCode}". Chủ phòng có thể đã đóng bàn hoặc sai mã phòng!`);
+      } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
+        this.destroy();
+        this.callbacks.onError('Lỗi mạng khi kết nối máy chủ trung gian. Hãy thử lại!');
       } else {
+        this.destroy();
         this.callbacks.onError(`Lỗi kết nối: ${err.message || err.type}`);
+      }
+    });
+  }
+
+  _attemptJoinConnection() {
+    if (!this.peer || this.peer.destroyed) return;
+
+    if (this.conn) {
+      try { this.conn.close(); } catch {}
+      this.conn = null;
+    }
+
+    this.isConnected = false;
+    const targetId = PEER_PREFIX + this.roomCode;
+    const conn = this.peer.connect(targetId, {
+      reliable: true,
+      serialization: 'json'
+    });
+    this.conn = conn;
+
+    const failOrRetry = reason => {
+      if (this.conn !== conn || this.isConnected) return;
+      this.clearTimers();
+      try { conn.close(); } catch {}
+      this.conn = null;
+
+      if (this.retryCount < MAX_JOIN_RETRIES && this.peer && !this.peer.destroyed) {
+        this.retryCount += 1;
+        if (this.callbacks.onStatus) {
+          this.callbacks.onStatus(`Đang thử kết nối lại vào phòng ${this.roomCode} (lần ${this.retryCount + 1})...`);
+        }
+        setTimeout(() => this._attemptJoinConnection(), 700);
+        return;
+      }
+
+      this.destroy();
+      this.callbacks.onError(reason);
+    };
+
+    this.connectTimer = setTimeout(() => {
+      failOrRetry(
+        `Kết nối vào phòng "${this.roomCode}" quá thời gian. Chủ phòng có thể đang rời màn hình/đã thoát hoặc mạng chặn P2P — hãy bấm Vào Bàn lại!`
+      );
+    }, CONNECT_TIMEOUT_MS);
+
+    conn.on('open', () => {
+      if (this.conn !== conn) return;
+      this.isConnected = true;
+      this.clearTimers();
+      conn.send({ type: 'HELLO', name: this.playerName });
+      this.callbacks.onConnected();
+    });
+
+    conn.on('iceStateChanged', state => {
+      if (this.conn !== conn || this.isConnected) return;
+      if (state === 'failed' || state === 'closed') {
+        failOrRetry(
+          `Không thể bắt tay WebRTC với phòng "${this.roomCode}". Hãy bảo chủ phòng giữ nguyên màn hình và bấm Vào Bàn lại!`
+        );
+      }
+    });
+
+    conn.on('data', msg => this.handleGuestMessage(msg));
+
+    conn.on('close', () => {
+      if (this.conn !== conn) return;
+      if (this.isConnected) {
+        this.isConnected = false;
+        this.callbacks.onDisconnected('Chủ phòng đã đóng bàn.');
+      }
+    });
+
+    conn.on('error', () => {
+      if (this.conn !== conn) return;
+      if (!this.isConnected) {
+        failOrRetry('Không thể kết nối đến chủ phòng. Vui lòng thử lại!');
+      } else {
+        this.isConnected = false;
+        this.callbacks.onDisconnected('Mất kết nối với chủ phòng.');
       }
     });
   }
@@ -467,6 +634,13 @@ export class OnlineSession {
   }
 
   destroy() {
+    this.clearTimers();
+    if (this._onVisibilityChange) {
+      document.removeEventListener('visibilitychange', this._onVisibilityChange);
+      this._onVisibilityChange = null;
+    }
+    this.isConnected = false;
+    this.retryCount = 0;
     if (this.conn) {
       try { this.conn.close(); } catch {}
       this.conn = null;

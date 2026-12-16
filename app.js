@@ -10,7 +10,7 @@ import {
   sortHandForTurn,
   findPlayableCombos
 } from './engine.js?v=15';
-import { OnlineSession, BotSession } from './network.js?v=19';
+import { OnlineSession, BotSession } from './network.js?v=23';
 import { sound } from './sound.js?v=15';
 import { PresenceReporter } from './presence.js?v=15';
 import { initPermissionGate } from './permissions.js?v=15';
@@ -254,8 +254,14 @@ function switchToGame() {
   ensureLocalIpBadge();
 }
 
+function setLobbyBusy(busy) {
+  if (el.btnCreateRoom) el.btnCreateRoom.disabled = busy;
+  if (el.btnJoinRoom) el.btnJoinRoom.disabled = busy;
+}
+
 function switchToLobby() {
   document.body.classList.remove('in-game');
+  setLobbyBusy(false);
   activeRoomCode = '';
   activeRoomRole = '';
   mediaPanel.stop();
@@ -287,6 +293,7 @@ function switchToLobby() {
 function createSessionCallbacks() {
   return {
     onRoomReady(roomCode) {
+      setLobbyBusy(false);
       activeRoomCode = roomCode;
       activeRoomRole = 'host';
       updateZoomButton();
@@ -300,7 +307,11 @@ function createSessionCallbacks() {
         role: 'Chủ phòng'
       });
     },
+    onStatus(msg) {
+      setLobbyStatus(msg, false);
+    },
     onConnected() {
+      setLobbyBusy(false);
       switchToGame();
       if (activeRoomCode && session) {
         mediaPanel.start(session);
@@ -323,6 +334,7 @@ function createSessionCallbacks() {
       setTimeout(() => switchToLobby(), 1200);
     },
     onError(msg) {
+      setLobbyBusy(false);
       el.waitingModal.classList.add('hidden');
       setLobbyStatus(msg, true);
       showToast(msg, true);
@@ -333,6 +345,11 @@ function createSessionCallbacks() {
 // ==================== LOBBY ACTIONS ====================
 el.btnCreateRoom.addEventListener('click', () => {
   const name = getPlayerName('Chủ Phòng');
+  if (session) {
+    session.destroy();
+    session = null;
+  }
+  setLobbyBusy(true);
   setLobbyStatus('Đang khởi tạo phòng online...');
   session = new OnlineSession(createSessionCallbacks());
   session.createRoom(name);
@@ -345,6 +362,11 @@ el.btnJoinRoom.addEventListener('click', () => {
     return;
   }
   const name = getPlayerName('Người Chơi');
+  if (session) {
+    session.destroy();
+    session = null;
+  }
+  setLobbyBusy(true);
   activeRoomCode = code;
   activeRoomRole = 'guest';
   updateZoomButton();
